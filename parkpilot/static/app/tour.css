@@ -1,0 +1,670 @@
+/* A dark photographic stage sits above the booking controls in either theme. */
+.hero {
+  background: var(--paper);
+}
+.showroom {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #07090b;
+  color: white;
+  padding-bottom: calc(clamp(85px, 9.7vw, 180px) + 55px);
+}
+[data-theme="light"] .showroom .cinema,
+.showroom .cinema {
+  background-color: #07090b;
+}
+.showroom .fade,
+[data-theme="light"] .showroom .fade {
+  background: linear-gradient(
+    90deg,
+    #07090b 2%,
+    #07090bfa 21%,
+    #07090be6 31%,
+    #07090b00 54%
+  );
+}
+.showroom .shade,
+[data-theme="light"] .showroom .shade {
+  background: linear-gradient(
+    0deg,
+    #07090b 0%,
+    #07090bc4 7%,
+    transparent 22%,
+    transparent 89%,
+    #07090b75
+  );
+}
+[data-theme="light"] .showroom .ignition {
+  background: #07090b;
+  color: white;
+}
+[data-theme="light"] .showroom .copy h1,
+.showroom .copy h1 {
+  color: #fcfcfa;
+  text-shadow: none;
+}
+[data-theme="light"] .showroom h1 em,
+.showroom h1 em,
+[data-theme="light"] .showroom .eyebrow {
+  color: var(--gold);
+}
+[data-theme="light"] .showroom h1 em b:before {
+  display: none;
+}
+.showroom .copy p,
+[data-theme="light"] .showroom .copy p {
+  color: #c2c6ce;
+}
+.showroom .eyebrow:before,
+[data-theme="light"] .showroom .eyebrow:before {
+  background: var(--gold);
+  height: 2px;
+}
+.hero .wrap #find {
+  margin-top: -55px;
+  box-shadow:
+    0 12px 30px #0002,
+    0 1px 4px #0001;
+  position: relative;
+}
+#find .primary {
+  font-family: Space, Arial, sans-serif;
+  letter-spacing: -0.025em;
+}
+.hero .supply {
+  padding: 32px 0 38px;
+  width: 100%;
+}
+#connection {
+  text-align: center;
+  background: #ffdc42;
+  padding: 10px;
+  color: #1b1b1b;
+}
+.stale .supply i {
+  background: #ffc239;
+  animation: none;
+}
+.virtual {
+  --played: 0%;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  margin: 26px 0;
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: var(--shade);
+}
+.sections .virtual {
+  margin-top: 42px;
+  margin-bottom: 0;
+}
+.tour-header,
+.tour-footer,
+.tour-cameras {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tour-header {
+  padding: 23px 28px;
+}
+.tour-header .eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.19em;
+  gap: 9px;
+}
+.tour-header .eyebrow:before {
+  width: 24px;
+}
+.tour-header h2 {
+  margin: 8px 0 0;
+  font-size: clamp(26px, 2.25vw, 38px);
+}
+.tour-cameras {
+  background: var(--field);
+  border: 1px solid var(--line);
+  padding: 4px;
+  gap: 2px;
+  border-radius: 13px;
+}
+.tour-cameras button,
+.tour-footer button {
+  font-size: 14px;
+  padding: 11px 16px;
+}
+.tour-cameras button[aria-pressed="true"] {
+  background: var(--gold);
+  color: #111;
+}
+.tour-cameras button:hover {
+  border-color: var(--accent);
+}
+.tour-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(330px, 33vw, 560px);
+  background: #131720 url(parked.webp?v=jade1) center/cover;
+}
+.tour-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+.tour-stage canvas:active {
+  cursor: grabbing;
+}
+.tour-status {
+  position: absolute;
+  left: 20px;
+  top: 18px;
+  z-index: 1;
+  font: 700 14px Space;
+  color: white;
+  background: #0b0c11d9;
+  border: 1px solid #fff3;
+  border-radius: 8px;
+  padding: 10px 14px;
+  pointer-events: none;
+}
+.tour-status:before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--gold);
+  border-radius: 50%;
+  margin-right: 9px;
+}
+.tour-stage:after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: linear-gradient(
+    90deg,
+    var(--gold) var(--played),
+    #ffffff1c var(--played)
+  );
+  pointer-events: none;
+}
+.tour-footer {
+  padding: 12px 25px;
+}
+.tour-footer p {
+  margin: 0;
+  font-size: 14px;
+}
+.tour-footer .outline {
+  border-color: var(--edge);
+  min-width: 90px;
+  color: var(--ink);
+}
+.tour-modal {
+  width: min(1100px, 96%);
+  padding: 0;
+}
+.tour-modal .close {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  z-index: 2;
+}
+.tour-modal .virtual {
+  margin: 0;
+  border: 0;
+}
+.tour-modal .tour-header {
+  padding-right: 64px;
+}
+.tour-modal .tour-stage {
+  height: min(57vh, 600px);
+}
+.unavailable .tour-cameras,
+.unavailable .tour-footer {
+  display: none;
+}
+@media (max-width: 850px) {
+  .showroom {
+    padding-bottom: 147px;
+  }
+  .hero .wrap #find {
+    margin-top: -65px;
+  }
+  .tour-header,
+  .tour-footer {
+    padding: 16px;
+  }
+}
+@media (max-width: 680px) {
+  .showroom {
+    padding-bottom: 85px;
+  }
+  .showroom .cinema {
+    top: 0;
+  }
+  .showroom .copy {
+    padding-top: 72vw;
+  }
+  .showroom .shade,
+  [data-theme="light"] .showroom .shade {
+    background: linear-gradient(
+      0deg,
+      #07090b,
+      transparent 24%,
+      transparent 80%,
+      #07090b66
+    );
+  }
+  .hero .wrap #find {
+    margin-top: -58px;
+  }
+  .hero .supply {
+    padding: 14px 0 28px;
+  }
+  .tour-cameras {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  .tour-cameras button {
+    padding: 10px 4px;
+    flex: 1;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .tour-modal .tour-header {
+    padding-right: 14px;
+  }
+  .tour-header {
+    gap: 16px;
+  }
+  .tour-footer p {
+    font-size: 12px;
+  }
+  .tour-footer .outline {
+    min-width: 0;
+    font-size: 13px;
+    padding: 9px 12px;
+  }
+  .tour-status {
+    left: 10px;
+    top: 10px;
+    font-size: 12px;
+    padding: 8px;
+  }
+  .tour-stage {
+    height: clamp(280px, 74vw, 380px);
+  }
+}
+.lens {
+  position: absolute;
+  z-index: 2;
+  right: 14px;
+  top: 14px;
+  display: grid;
+  gap: 5px;
+}
+.lens button {
+  width: 37px;
+  height: 37px;
+  font-size: 23px;
+  color: #fff;
+  background: #0c1017dd;
+  border: 1px solid #ffffff38;
+  border-radius: 10px;
+  padding: 0;
+}
+.lens button:hover {
+  color: #ffda20;
+}
+.tour-tools {
+  display: flex;
+  gap: 8px;
+}
+.virtual.expanded,
+.sections .virtual.expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border-radius: 0;
+}
+.virtual.expanded .tour-stage {
+  flex: 1;
+  min-height: 0;
+}
+body:has(.virtual.expanded) {
+  overflow: hidden;
+}
+.tour-modal:has(.expanded) {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  transform: none;
+}
+@media (max-width: 680px) {
+  .tour-cameras button {
+    font-size: 11px;
+    padding: 9px 2px;
+  }
+  .tour-tools {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .lens {
+    top: 10px;
+    right: 9px;
+  }
+  .lens button {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+/* City streets fade under the copy, leaving the parking bay unobstructed. */
+.showroom .street-grid {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: min(64vw, calc(50% + 200px));
+  background: url(streets.svg) left center/100% 100% no-repeat;
+  mask-image: linear-gradient(90deg, #000 0% 38%, transparent 84%);
+  pointer-events: none;
+  opacity: 0.68;
+  z-index: -1;
+}
+.street-grid:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 59% 57% at 39% 46%,
+    #05080bf7 14%,
+    #070b10c2 57%,
+    transparent
+  );
+}
+.showroom .copy p,
+[data-theme="light"] .showroom .copy p {
+  color: #e5ebf2;
+  text-shadow: 0 1px 5px #030509;
+}
+.showroom .copy h1,
+[data-theme="light"] .showroom .copy h1 {
+  text-shadow: 0 3px 18px #03050970;
+}
+.showroom .copy .eyebrow {
+  color: #ffda30;
+}
+.showroom .wrap {
+  pointer-events: none;
+}
+.showroom .copy > * {
+  pointer-events: auto;
+}
+.showroom .cinema {
+  background-image: none;
+}
+.finish-frame .paint-image,
+.finish-frame .paint-target {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+.finish-frame .paint-target {
+  clip-path: polygon(
+    43.7% 63%,
+    45% 56%,
+    49.7% 50.6%,
+    56% 49.5%,
+    66.6% 43.4%,
+    82% 43.7%,
+    92.2% 48.6%,
+    94% 52%,
+    94% 63%,
+    92% 68.8%,
+    87% 69%,
+    83% 69%,
+    72% 74%,
+    69% 79.4%,
+    63% 79.6%,
+    49% 76%,
+    44% 72%
+  );
+  touch-action: manipulation;
+}
+.parked .paint-target {
+  pointer-events: auto;
+}
+.showroom .palette {
+  display: flex;
+  gap: 17px;
+  align-items: center;
+  margin-top: clamp(19px, 2vw, 34px);
+  transition: opacity 0.35s;
+}
+.showroom:has(.playing) .palette {
+  visibility: hidden;
+  opacity: 0;
+}
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.swatches button {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  padding: 0;
+  border: 2px solid transparent;
+}
+.swatches button:after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  background:
+    linear-gradient(160deg, #ffffff65, transparent 47%, #0004), var(--finish);
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 1px #ffffff40,
+    0 1px 6px #0005;
+}
+.swatches button[aria-pressed="true"] {
+  border-color: white;
+}
+.swatches button:hover,
+.swatches button:focus-visible {
+  border-color: var(--gold);
+}
+.paint-note {
+  border-left: 1px solid #ffffff40;
+  padding-left: 16px;
+  display: grid;
+  gap: 3px;
+  color: white;
+}
+.paint-note strong {
+  font:
+    700 15px Space,
+    Arial,
+    sans-serif;
+}
+.paint-note span {
+  font-size: 12px;
+  color: #d2d9e4;
+}
+@media (min-width: 851px) {
+  .hero .showroom {
+    padding-bottom: calc(
+      clamp(85px, 9.7vw, 180px) + 19px - clamp(19px, 2vw, 34px)
+    );
+  }
+}
+@media (min-width: 681px) and (max-width: 1000px) {
+  .showroom .palette {
+    gap: 9px;
+  }
+  .swatches button {
+    width: 31px;
+    height: 31px;
+  }
+  .paint-note {
+    padding-left: 10px;
+  }
+  .paint-note span {
+    display: none;
+  }
+  .showroom .copy p {
+    font-size: max(15px, 1.68vw);
+    max-width: 36vw;
+  }
+}
+@media (min-width: 681px) and (max-width: 850px) {
+  .hero .showroom {
+    padding-bottom: 96px;
+  }
+}
+@media (max-width: 680px) {
+  .showroom .street-grid {
+    inset: 62vw 0 0;
+    width: 100%;
+    background-size: cover;
+    mask-image: linear-gradient(transparent, #000 27%, #000 83%, transparent);
+  }
+  .cinema .finish-frame {
+    width: 152%;
+    left: -52%;
+  }
+  .showroom .palette {
+    gap: 10px;
+  }
+  .paint-note {
+    padding-left: 10px;
+  }
+  .paint-note span {
+    display: none;
+  }
+  .showroom .copy h1 {
+    font-size: 11.55vw;
+  }
+}
+@media (hover: none) {
+  .paint-note span {
+    display: none;
+  }
+}
+.showroom .copy h1 .line {
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+.paint-note strong {
+  font-size: 16px;
+}
+.paint-note span {
+  font-size: 13px;
+  color: #e2e6ef;
+}
+.hero .supply {
+  padding-block: 23px 26px;
+}
+.hero .supply .explore-garage {
+  margin-left: auto;
+  font:
+    700 15px Space,
+    Arial,
+    sans-serif;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  padding: 5px 0;
+  gap: 10px;
+}
+.explore-garage svg {
+  width: 30px;
+  height: 30px;
+  padding: 8px;
+  border-radius: 50%;
+  color: #101314;
+  fill: currentColor;
+  background: var(--gold);
+  transition: transform 0.3s;
+}
+.explore-garage:hover svg {
+  transform: scale(1.12);
+}
+@media (min-width: 681px) and (max-width: 1050px) {
+  .hero .supply,
+  .hero #counts {
+    gap: 12px;
+    font-size: 13px;
+  }
+  .hero #counts a {
+    padding-left: 12px;
+  }
+  .hero .supply .explore-garage {
+    font-size: 13px;
+    gap: 6px;
+  }
+}
+@media (max-width: 820px) {
+  .hero .supply {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+  }
+  .hero .supply #counts {
+    grid-area: 2/1/3/3;
+  }
+  .hero #counts a:first-child {
+    padding-left: 0;
+    border: none;
+  }
+  .hero .supply .explore-garage {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .explore-garage svg {
+    width: 24px;
+    height: 24px;
+    padding: 6px;
+  }
+}
+@media (max-width: 380px) {
+  .hero .supply .explore-garage,
+  .hero .supply b {
+    font-size: 12px;
+  }
+  .hero .supply b {
+    gap: 6px;
+  }
+  .paint-note strong {
+    font-size: 14px;
+  }
+  .swatches button {
+    width: 33px;
+    height: 33px;
+  }
+}
+@media (max-width: 365px) {
+  #find label > svg:first-child {
+    display: none;
+  }
+  #find label,
+  #find label:first-child {
+    padding: 0 6px;
+    gap: 3px;
+  }
+}

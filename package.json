@@ -1,0 +1,36 @@
+{
+  "name": "parkpilot",
+  "version": "1.0.0",
+  "description": "An Odoo 18 parking demo",
+  "scripts": {
+    "test": "node tests.mjs",
+    "build": "esbuild src/main.js --bundle --splitting --format=esm --minify --outdir=parkpilot/static/app",
+    "start": "./run.sh -i parkpilot",
+    "keyboard": "node keyboard.mjs",
+    "visual": "node check.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Anshpriyadarshi/Codex_Environment.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "LGPL-3.0-only",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Anshpriyadarshi/Codex_Environment/issues"
+  },
+  "homepage": "https://github.com/Anshpriyadarshi/Codex_Environment#readme",
+  "dependencies": {
+    "@embedded-postgres/linux-x64": "^17.10.0-beta.17",
+    "@fontsource/space-grotesk": "^5.3.1",
+    "@odoo/owl": "^2.8.3",
+    "esbuild": "^0.28.2",
+    "gsap": "^3.15.1",
+    "lucide": "^1.94.0",
+    "playwright-core": "^1.66.0",
+    "prettier": "^3.10.3",
+    "qrcode": "^1.5.4",
+    "three": "^0.187.0"
+  }
+}

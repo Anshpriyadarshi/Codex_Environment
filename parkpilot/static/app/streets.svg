@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="700" viewBox="0 0 900 700" preserveAspectRatio="none" fill="none">
+ <defs>
+  <pattern id="blocks" width="228" height="166" patternUnits="userSpaceOnUse" patternTransform="rotate(-25)">
+    <path fill="#17212d" d="M4 4h76v53H4zM88 4h54v53H88zM150 4h74v53h-74zM4 65h54v97H4zM66 65h76v47H66zM66 120h76v42H66zM150 65h74v97h-74z"/>
+    <path d="M0 0h228M0 61h228M0 0v166m146 0V0m-62 0v61m-22 0v105m0-50h84" stroke="#384452" stroke-width="2"/>
+  </pattern>
+  <path id="artery" d="M-25 110 230 188Q274 202 310 183L757 -23M20 780 117 492Q125 469 150 457L668 216Q712 196 759 210L890 254M165 -45 273 186Q298 235 364 254L838 402M-35 344 386 148Q422 129 458 143L752 240M644 -22 718 138Q732 167 721 201L556 731M-10 610 374 432Q423 410 458 452L772 766"/>
+  <g id="parking"><circle r="30" fill="#ffcc19" fill-opacity=".11"/><circle r="18" stroke="#ffcf23" stroke-width="2" fill="#141c25"/><path d="M-5 9V-8H1C10-8 10 3 1 3H-4" stroke="#ffd629" stroke-width="4"/></g>
+ </defs>
+ <rect width="900" height="700" fill="#101821"/>
+ <rect width="900" height="700" fill="url(#blocks)"/>
+ <use href="#artery" stroke="#465362" stroke-width="11"/>
+ <use href="#artery" stroke="#18212c" stroke-width="7"/>
+ <path d="M-40 91 130 142Q154 150 178 139L345 61Q367 51 392 59L464 79Q479 83 491 75L532 54" stroke="#ffd32a" stroke-dasharray="6 7" stroke-linecap="round" stroke-width="2.6"/>
+ <use href="#parking" x="532" y="54"/>
+ <path d="M-15 592 84 547Q111 535 136 544L300 594Q340 606 373 592L568 502" stroke="#ffd32a" stroke-dasharray="7 8" stroke-width="2.5"/>
+ <use href="#parking" x="568" y="502"/>
+</svg>

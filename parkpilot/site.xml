@@ -1,0 +1,41 @@
+<odoo>
+  <template id="page" name="ParkPilot">
+    <html lang="en">
+      <head>
+        <meta charset="UTF-8"/>
+        <meta name="viewport" content="width=device-width,initial-scale=1"/>
+        <meta name="csrf" t-att-content="request.csrf_token()"/>
+        <script src="/parkpilot/static/app/theme.js?v=paint1"/>
+        <title>ParkPilot | Find parking</title>
+        <link rel="icon" href="/parkpilot/static/app/p.svg"/>
+        <link rel="stylesheet" href="/parkpilot/static/app/style.css?v=paint1"/>
+        <link rel="stylesheet" href="/parkpilot/static/app/theme.css?v=paint1"/>
+        <link rel="stylesheet" href="/parkpilot/static/app/tour.css?v=paint1"/>
+        <script type="module" src="/parkpilot/static/app/main.js?v=paint1"/>
+      </head>
+      <body><main><div class="boot"><img src="/parkpilot/static/app/p.svg" alt="ParkPilot"/><noscript><p>Enable JavaScript to search for parking.</p></noscript></div></main></body>
+    </html>
+  </template>
+  <record id="cleanup" model="ir.cron">
+    <field name="name">ParkPilot release</field>
+    <field name="model_id" ref="model_park_site"/>
+    <field name="state">code</field>
+    <field name="code">model._cleanup()</field>
+    <field name="interval_number">1</field>
+    <field name="interval_type">minutes</field>
+  </record>
+  <template id="park_account_theme" inherit_id="web.frontend_layout">
+    <xpath expr="//head" position="inside">
+      <t t-if="request.httprequest.path in ('/web/signup','/web/reset_password','/web/login','/my/account')">
+        <script src="/parkpilot/static/app/theme.js?v=paint1"/>
+        <link rel="stylesheet" href="/parkpilot/static/app/account.css?v=paint1"/>
+      </t>
+    </xpath>
+    <xpath expr="//div[@id='wrapwrap']/main" position="before">
+      <div t-if="request.httprequest.path in ('/web/signup','/web/reset_password','/web/login','/my/account')" class="pp-bar">
+        <a href="/park"><img width="31" alt="" src="/parkpilot/static/app/p.svg"/> ParkPilot</a>
+        <button type="button" aria-label="Dark theme" class="theme-switch"><span>☀</span><span>☾</span></button>
+      </div>
+    </xpath>
+  </template>
+</odoo>

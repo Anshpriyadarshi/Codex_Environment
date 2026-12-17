@@ -1,0 +1,15 @@
+ParkPilot driving sequence
+
+Car Concept © 2024 Darmstadt Graphics Group GmbH. Model and textures by Eric Chadwick.
+Source: https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Based on Unity Fan's public-domain Free Concept Car 004.
+
+Changes for ParkPilot include custom materials, removal of decals, wheel alignment,
+wheel rotation, headlights, motion, camera, lighting and a new garage scene.
+The MP4 and WebM clips and parked stills in all four colors use this scene.
+
+The real-time coupe.bin also uses Car Concept under the license above.
+ParkPilot removes interior components and textures, simplifies and quantizes
+the exterior meshes, preserves the wheel pivots and applies new materials.

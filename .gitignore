@@ -1,0 +1,8 @@
+node_modules/
+__pycache__/
+.playwright-cli/
+.runtime/
+parkpilot/static/app/*.js
+output/
+
+!parkpilot/static/app/theme.js
