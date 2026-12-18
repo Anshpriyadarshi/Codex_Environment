@@ -1,9 +1,17 @@
+import { dimensions } from "./layout.js";
 export { loadCoupe } from "./vehicles.js";
 import { modelParts } from "./vehicles.js";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import gsap from "gsap";
-export function draw(el, bays, selected, choose, reduced) {
+export function draw(el, bays, selected, choose, reduced, config) {
+  const { columns, pitch, aisle, rows, width, length } = dimensions(
+    config,
+    bays?.length ?? 25,
+  );
+  const left = (-(columns - 1) * pitch) / 2;
+  const front = (-(rows - 1) * aisle) / 2;
+  const entryX = left - 7.6;
   const renderer = new T.WebGLRenderer({ antialias: true }),
     scene = new T.Scene(),
     camera = new T.PerspectiveCamera(43, el.clientWidth / 330, 0.1, 200);
@@ -17,6 +25,12 @@ export function draw(el, bays, selected, choose, reduced) {
   el.append(renderer.domElement);
   scene.background = new T.Color(0x181b20);
   camera.position.set(...(bays ? [8, 43, 48] : [6, 6, 9]));
+  if (bays) {
+    const zoom = Math.max(1, width / 34, length / 47);
+    camera.position.multiplyScalar(zoom);
+    camera.far = 200 * zoom;
+    camera.updateProjectionMatrix();
+  }
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.maxPolarAngle = 1.45;
   controls.update();
@@ -51,22 +65,22 @@ export function draw(el, bays, selected, choose, reduced) {
     parent.add(m);
     return m;
   }
-  box(0, -0.2, 0, 34, 0.3, 47, 0x292d33);
+  box(0, -0.2, 0, width, 0.3, length, 0x292d33);
   const { vehicle } = modelParts();
   let tween;
   if (bays) {
-    for (let row = 0; row < 5; row++) {
-      for (let x = -15; x <= 15; x += 3)
-        box(x, 0, 8.5 * row - 12.75, 1.3, 0.04, 0.085, 0xe4bd20);
+    for (let row = 0; row < rows; row++) {
+      for (let x = -width / 2 + 2; x <= width / 2 - 2; x += 3)
+        box(x, 0, front + aisle * (row + 0.5), 1.3, 0.04, 0.085, 0xe4bd20);
     }
     for (let side of [-1, 1]) {
-      box(16.6 * side, 0.34, 0, 0.5, 0.8, 47, 0x555960);
-      box(16.6 * side, 0.55, 0, 0.53, 0.18, 47, 0xffcf15);
+      box((width / 2 - 0.4) * side, 0.34, 0, 0.5, 0.8, length, 0x555960);
+      box((width / 2 - 0.4) * side, 0.55, 0, 0.53, 0.18, length, 0xffcf15);
     }
   }
   for (const [i, b] of (bays || [{ code: "B07" }]).entries()) {
-    let x = bays ? (i % 5) * 3.2 - 6.4 : 0,
-      z = bays ? Math.floor(i / 5) * 8.5 - 17 : 0;
+    let x = bays ? (i % columns) * pitch + left : 0,
+      z = bays ? Math.floor(i / columns) * aisle + front : 0;
     const ok = b.fits && b.status == "free";
     let m = box(
       x,
@@ -113,7 +127,7 @@ export function draw(el, bays, selected, choose, reduced) {
     if (bays && ok && b.id === selected) {
       const preview = vehicle("coupe", 0xffb700);
       scene.add(preview);
-      const straight = x + 14 - 3.6,
+      const straight = x - entryX - 3.6,
         arc = (3.6 * Math.PI) / 2,
         end = straight + arc + 1.1;
       function drive(distance) {
@@ -123,7 +137,7 @@ export function draw(el, bays, selected, choose, reduced) {
           Math.PI / 2,
         );
         preview.position.set(
-          Math.min(distance - 14, x - 3.6) + 3.6 * Math.sin(a),
+          Math.min(distance + entryX, x - 3.6) + 3.6 * Math.sin(a),
           0.05,
           z + 0.65 + 3.6 * Math.cos(a) - Math.max(0, distance - straight - arc),
         );

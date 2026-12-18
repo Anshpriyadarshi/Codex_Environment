@@ -9,3 +9,46 @@ Use a fresh database for this deployment. Parking, payments and gate events are 
 5. Set ODOO_ORIGIN in Vercel to the Render HTTPS origin without a path and redeploy. Verify login, booking and logout through the Vercel domain.
 
 Keep one instance. Back up before upgrades. For a module upgrade run Odoo with -u parkpilot during a maintenance window. The first startup with public signup upgrades ParkPilot if the signup view is missing and enables free signup once. Later restarts preserve the Odoo signup setting.
+
+## Assign staff after installation
+
+An Odoo administrator account does not receive ParkPilot gate access automatically.
+Create or invite the intended users in Odoo and verify their identities first.
+Use the Odoo shell for the dedicated database in a maintenance session.
+List current assignments before making changes.
+
+```python
+sites = env["park.site"].search([])
+print([(s.id, s.name, s.operator.login, s.manager.login) for s in sites])
+```
+
+Replace the example ID and logins with verified values. Assign only the roles authorized for this garage. Use a separate account for each role. Each field replaces the previous assignment.
+
+```python
+site = env["park.site"].browse(1).exists()
+operator = env["res.users"].search([("login", "=", "operator@example.org")])
+manager = env["res.users"].search([("login", "=", "manager@example.org")])
+for record in (site, operator, manager):
+    record.ensure_one()
+assert operator != manager and all(u.active and not u._is_public() for u in (operator, manager))
+print(site.name, operator.login, manager.login)
+```
+
+Verify the printed names before you run the following commands.
+
+```python
+site.write({"operator": operator.id, "manager": manager.id})
+env.cr.commit()
+```
+
+Sign in separately at /my/park. Verify Gate monitor for the operator and Administration for the manager. Check the garage names. To remove an assignment, write False to that field and commit.
+
+## Garage layout
+
+The plan, route, and 3D view use the same garage configuration. In Odoo system parameters, set `parkpilot.layout.<site ID>` to JSON. For example, the following values match Atrium Garage.
+
+```json
+{"columns":5,"pitch":3.2,"aisle":8.5,"walks":{"Central Gate":120,"Library Square":420}}
+```
+
+Use the number of columns, lateral bay spacing and lane spacing in metres, and estimated walking distances in metres. Bay codes must sort in lane order and begin with the floor letter. The nearest-bay estimate uses the left entrance at lane one. It prefers the current floor and preserves charger priority. Unknown walking distances display as unavailable.

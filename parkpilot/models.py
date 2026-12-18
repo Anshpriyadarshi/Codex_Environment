@@ -84,16 +84,13 @@ class Site(models.Model):
             self.env.cr.execute(
                 "SELECT id FROM park_vehicle WHERE id=%s FOR UPDATE", (vehicle,)
             )
-        self.env.cr.execute(
-            "SELECT id FROM park_bay WHERE site=%s ORDER BY id FOR UPDATE", (self.id,)
-        )
 
     def _cleanup(self):
         for site in self.search([]):
             site._lock()
             site._active(fields.Datetime.now(), True)
 
-    def _active(self, now, write=False):
+    def _active(self, now, write=False, pending=None):
         rows = self.env["park.booking"].search(
             [("site", "=", self.id), ("state", "in", ACTIVE)]
         )
@@ -112,6 +109,9 @@ class Site(models.Model):
                 elif now >= b.entry_by:
                     state = "no_show"
             if state:
+                # Reads reflect the same expiry rules as the cleanup job.
+                if pending is not None:
+                    pending[b.id] = state
                 if write:
                     b.state = state
                     b._event(state, -b.paid if state == "cancelled" else 0)

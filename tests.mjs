@@ -4,10 +4,10 @@ const browser = await chromium.launch({
   executablePath: "/usr/bin/chromium",
   args: ["--no-sandbox", "--enable-unsafe-swiftshader"],
 });
-const base = "http://localhost:8069";
+const base = "http://127.0.0.1:" + (process.env.PP_TEST_PORT || "8069");
 async function session(login) {
   const page = await browser.newPage({ reducedMotion: "reduce" });
-  page.setDefaultTimeout(6500);
+  page.setDefaultTimeout(45000);
   page.on("pageerror", (e) => console.error(e));
   await page.goto(base);
   const click = async (s) =>

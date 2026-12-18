@@ -1,3 +1,14 @@
+import { nearest } from "./layout.js";
+import { ticket, dashboard, detail, events } from "./bookings.js";
+import { csvRow } from "./reports.js";
+import {
+  read,
+  store,
+  loadSearch,
+  arrivalBounds,
+  validArrival,
+} from "./search-state.js";
+import { scanGate } from "./scanner.js";
 import { palette } from "./paint.js";
 import { mountTour, showcase } from "./virtual.js";
 import { loginPage, loginView, bindLogin, destination } from "./login.js";
@@ -85,10 +96,11 @@ const $ = (s) => document.querySelector(s),
       .replaceAll("&", "&amp;")
       .replaceAll("<", "&lt;")
       .replaceAll('"', "&quot;");
-const q = JSON.parse(
-  sessionStorage.searchPP || '{"kind":"Car","hours":1,"place":"Central Gate"}',
-);
-const save = () => (sessionStorage.searchPP = JSON.stringify(q));
+const q = loadSearch();
+const save = () => store("searchPP", JSON.stringify(q));
+const garagePage = path.startsWith("/park/site/");
+const reservationPage =
+  /^\/my\/park\/(checkout|trip|pass|receipt)\/[^/]+$/.test(path);
 let data,
   site,
   selected,
@@ -128,7 +140,16 @@ async function api(op = "read", args = {}) {
   if (op === "read") {
     const { kind, hours, arrival, covered, ev, access } = q;
     const query = new URLSearchParams({
-      filters: JSON.stringify({ kind, hours, arrival, covered, ev, access }),
+      filters: JSON.stringify({
+        kind,
+        hours,
+        arrival,
+        covered,
+        ev,
+        access,
+        summary: !path.startsWith("/my/park"),
+        bookingRef: reservationPage ? path.split("/").at(-1) : undefined,
+      }),
     });
     const response = await fetch("/pp/availability?" + query, {
       cache: "no-store",
@@ -146,6 +167,7 @@ async function api(op = "read", args = {}) {
   }
   const response = await fetch("/pp/action", {
     method: "POST",
+    signal: AbortSignal.timeout(15000),
     body: new URLSearchParams({
       payload,
       csrf_token: $("[name=csrf]").content,
@@ -218,6 +240,16 @@ function supply() {
     )
     .join("");
 }
+function locationSummary(site) {
+  const walks = Object.entries(site.layout?.walks ?? {}).sort(
+    (a, b) => a[1] - b[1],
+  );
+  const floors = new Set(site.bays.map((b) => b.code[0])).size;
+  const distance = walks.length
+    ? walks[0][1] + " m from " + esc(walks[0][0])
+    : "Distance unknown";
+  return distance + " · " + floors + (floors === 1 ? " floor" : " floors");
+}
 function landing() {
   return `<div class="hero"><div class="showroom">${cinema}<div class="street-grid" aria-hidden="true"></div><div class="wrap"><div class="copy"><div class="eyebrow">Smart parking</div><h1><span class="line"><b>Stop Searching.</b></span><em class="line"><b>Start Parking.</b></em></h1><p>Find a space, reserve your bay, and drive in<br class="wide"> with a digital pass.</p>${palette()}</div></div></div><div class="wrap">${search()}<div class="supply"><b><i></i> Live availability</b><div id="counts">${supply()}</div>${btn(icon("Play") + " Explore 3D garage", "tour", "explore-garage")}</div></div></div>
 <div class="wrap sections"><section id="how"><div class="eyebrow">How it works</div><div class="row split"><h2>Park in three steps.</h2>${btn(icon("Play") + " Try the demo", "preview", "outline")}</div>${route}<div class="grid">${[
@@ -230,7 +262,7 @@ function landing() {
         `<article>${icon(ic)}<small>0${i + 1}</small><h3>${t}</h3><p>${p}</p></article>`,
     )
     .join("")}</div>${showcase()}</section>
-<section id="locations"><h2>Locations</h2><div class="grid">${data.sites.map((s, i) => `<article>${icon("Building2")}<h3>${esc(s.name)}</h3><p>${i ? "90 m from Library Square" : "120 m from Central Gate"} · 2 floors · Open 24 hours</p>${link("View bays " + icon("ArrowRight"), "/park/site/" + s.id + "/bays", "outline")}</article>`).join("")}</div></section>
+<section id="locations"><h2>Locations</h2><div class="grid">${data.sites.map((s, i) => `<article>${icon("Building2")}<h3>${esc(s.name)}</h3><p>${locationSummary(s)} · Open 24 hours</p>${link("View bays " + icon("ArrowRight"), "/park/site/" + s.id + "/bays", "outline")}</article>`).join("")}</div></section>
 <section id="pricing"><h2>Hourly rates</h2>${data.sites
     .map(
       (s) =>
@@ -265,7 +297,9 @@ function results() {
   const list = data.sites
     .map((s, i) => ({
       ...s,
-      d: q.place == "Library Square" ? [420, 90][i] : [120, 350][i],
+      d: s.layout?.walks?.[
+        q.place === "Library Square" ? q.place : "Central Gate"
+      ],
       price: s.rates[q.kind] * q.hours,
       n: s.bays.filter((b) => b.fits && b.status == "free").length,
       capacity: s.bays.filter((b) => b.fits && b.status != "maintenance")
@@ -273,17 +307,21 @@ function results() {
     }))
     .filter(
       (s) =>
-        (!q.place.endsWith("Garage") || q.place == s.name) &&
+        (!data.sites.some((site) => site.name === q.place) ||
+          q.place === s.name) &&
         (!q.free || s.n) &&
         (!q.max || s.price <= q.max) &&
         s.capacity,
     );
+  const farthest = Math.max(1, ...list.map((s) => s.d ?? 0));
   for (const s of list)
     s.score =
-      (0.45 * s.d) / Math.max(...list.map((a) => a.d)) +
+      (0.45 * (s.d ?? farthest)) / farthest +
       (0.35 * s.price) / Math.max(...list.map((a) => a.price)) +
       0.2 * (1 - s.n / s.capacity);
-  list.sort((a, b) => a.score - b.score || a.d - b.d);
+  list.sort(
+    (a, b) => a.score - b.score || (a.d ?? Infinity) - (b.d ?? Infinity),
+  );
   return `<h2>Find parking</h2>${search()}<div class="row filters">${Object.entries(
     {
       covered: "Covered",
@@ -298,16 +336,17 @@ function results() {
     )
     .join(
       "",
-    )}<label>Max ₹ <input type="number" min="1" data-filter="max" value="${esc(q.max || "")}"></label></div>${showcase()}<div class="columns"><div>${list.map((s, i) => `<article><small>₹${s.price} total</small><b>${!i && s.n ? "Recommended" : "Garage"}</b><h3>${esc(s.name)}</h3><p>${s.d} m walk · ${s.n} bays available · Open 24 hours</p>${link("Select bay " + icon("ArrowRight"), "/park/site/" + s.id + "/bays", "primary")}</article>`).join("") || "No garages match these filters."}<p>Walking distances are estimates for the demo.</p></div><div class="district"><span>Central Gate</span><span>Library Square</span>${list.map((s) => link(esc(s.name) + " · ₹" + s.price, "/park/site/" + s.id + "/bays", "pin " + (s.name.startsWith("A") ? "first" : "last"))).join("")}</div></div>`;
+    )}<label>Max ₹ <input type="number" min="1" data-filter="max" value="${esc(q.max || "")}"></label></div>${showcase()}<div class="columns"><div>${list.map((s, i) => `<article><small>₹${s.price} total</small><b>${!i && s.n ? "Recommended" : "Garage"}</b><h3>${esc(s.name)}</h3><p>${s.d == null ? "Distance unknown" : s.d + " m walk"} · ${s.n} bays available · Open 24 hours</p>${link("Select bay " + icon("ArrowRight"), "/park/site/" + s.id + "/bays", "primary")}</article>`).join("") || "No garages match these filters."}<p>Walking distances are estimates for the demo.</p></div><div class="district"><span>Central Gate</span><span>Library Square</span>${list.map((s) => link(esc(s.name) + " · ₹" + s.price, "/park/site/" + s.id + "/bays", "pin " + (s.name.startsWith("A") ? "first" : "last"))).join("")}</div></div>`;
 }
 const free = (b) => b.fits && b.status == "free";
 function plan() {
+  const columns = site.layout?.columns ?? 5;
   let bays = site.bays.filter((b) => b.code[0] == floor);
   let chosen = bays.find((b) => b.id == selected);
   return `${link("← Search results", "/park/search")}<div class="row split"><h2>${esc(site.name)}</h2>${btn(icon("Play") + " Virtual tour", "tour", "secondary")}</div><p>${q.kind} · ${q.arrival ? time(q.arrival + ":00+05:30") : "Now"} · ${q.hours} h · ₹${site.rates[q.kind]}/h</p>
-<div class="columns"><article class="garage"><div class="row split"><div class="row">${["A", "B"].map((f) => btn("Floor " + f, "floor:" + f, f == floor ? "primary" : "outline")).join("")}</div>${btn(mode ? "2D plan" : "3D view", "view", "outline")}</div>
+<div class="columns"><article class="garage"><div class="row split"><div class="row">${[...new Set(site.bays.map((b) => b.code[0]))].map((f) => btn("Floor " + f, "floor:" + f, f == floor ? "primary" : "outline")).join("")}</div>${btn(mode ? "2D plan" : "3D view", "view", "outline")}</div>
 <div id="scene" ${mode ? "" : "hidden"}></div>
-<div class="slots" ${mode ? "hidden" : ""}>${bays.map((b, i) => `${i % 5 == 0 ? '<div class="' + (chosen && Math.floor((+chosen.code.slice(1) - 1) / 5) == i / 5 ? "activeLane" : "") + '"> Lane ' + (i / 5 + 1) + " &nbsp; → &nbsp; &nbsp; → &nbsp; &nbsp; →</div>" : ""}<button data-do="bay:${b.id}" class="${chosen == b ? "chosen" : free(b) ? "open" : "blocked"}" ${free(b) ? "" : "disabled"} title="${b.status}">${b.code}${b.charger ? icon("Zap") : b.access ? icon("Accessibility") : ""}</button>`).join("")}</div><p>Entry → &nbsp; Green = free · Yellow = selected · Grey = unavailable</p></article>
+<div class="slots" style="--columns:${columns}" ${mode ? "hidden" : ""}>${bays.map((b, i) => `${i % columns == 0 ? '<div class="' + (chosen && Math.floor(bays.indexOf(chosen) / columns) == i / columns ? "activeLane" : "") + '"> Lane ' + (i / columns + 1) + " &nbsp; → &nbsp; &nbsp; → &nbsp; &nbsp; →</div>" : ""}<button data-do="bay:${b.id}" class="${chosen == b ? "chosen" : free(b) ? "open" : "blocked"}" ${free(b) ? "" : "disabled"} title="${b.status}">${b.code}${b.charger ? icon("Zap") : b.access ? icon("Accessibility") : ""}</button>`).join("")}</div><p>Entry → &nbsp; Green = free · Yellow = selected · Grey = unavailable</p></article>
 <article><h3>${chosen ? "Bay " + chosen.code : "Select a bay"}</h3><p>${chosen ? [chosen.covered ? "Covered" : "Open", chosen.charger ? "EV charger" : "", chosen.access ? "Accessible" : "", chosen.status].filter(Boolean).join(" · ") : "Select a green bay on the plan."}</p>${btn("Select nearest bay", "best", "secondary")}<hr>
 ${data.role == "driver" ? vehiclePicker() : ""}<h3>Total ₹${site.rates[q.kind] * q.hours}</h3>${btn(data.role == "guest" ? "Log in to reserve" : "Hold bay", "hold")}<p>Pay within five minutes. All payments are simulated.</p></article></div>`;
 }
@@ -315,85 +354,14 @@ function vehiclePicker() {
   let cars = data.cars.filter((c) => c.kind == q.kind);
   return `<h3>${q.kind}</h3>${cars.length ? `<select id="car" aria-label="Saved vehicle">${cars.map((c) => `<option value="${c.id}" ${q.car == c.id ? "selected" : ""}>${c.plate}</option>`).join("")}</select>` : ""} ${btn("Add vehicle", "add", "secondary")}`;
 }
-const detail = (b) =>
-  "/my/park/" +
-  ({ held: "checkout", confirmed: "pass", parked: "trip" }[b.state] ||
-    "receipt") +
-  "/" +
-  b.ref;
 const garage = (b) => data.sites.find((s) => s.id == b.site);
-const events = (b) =>
-  b.events
-    .map(
-      (e) =>
-        `<p>${time(e.time)} · ${esc(e.label)} ${e.amount ? money(e.amount) : ""}</p>`,
-    )
-    .join("");
-function ticket(b) {
-  const held = b.state == "held",
-    parked = b.state == "parked",
-    confirmed = b.state == "confirmed";
-  return `<article class="pass">${link("← My parking", "/my/park")}<h2>${held ? "Checkout" : confirmed ? "Entry pass" : parked ? "Exit pass" : "Receipt"}</h2><b>${b.ref} · ${b.state}</b><h3>${esc(garage(b).name)} · Bay ${b.bay}</h3>
-<p>Floor ${b.bay[0]} · ${b.kind} · ${b.plate}</p><p>${time(b.start)} – ${time(b.end)} IST</p>
-${b.incident ? "<b>Bay blocked. Contact the operator for a new bay or a refund.</b>" : ""}
-${b.token ? `<canvas id="qr" aria-label="Gate QR code"></canvas><p>Show this code at the ${parked ? "exit" : "entry"} gate.</p>` : ""}
-${held || confirmed || parked ? '<div id="timer"></div>' : ""}
-<h3>${held ? "Due " + money(b.rate * ((Date.parse(b.end) - Date.parse(b.start)) / 3600000)) : "Paid " + money(b.paid)}</h3>
-${held ? `<p>The reservation starts at the time shown above.</p><select id="method" aria-label="Payment method"><option>Demo UPI</option><option>Demo card</option></select> ${btn("Confirm payment", "pay")}` : ""}
-${parked ? `<p>Overtime due ${money(b.fee)}</p>${btn("Add 1 hour · " + money(b.rate), "extend")}` : ""}
-${held || confirmed ? `${btn("Cancel reservation", "cancel", "secondary")}<p>${policy}</p>` : ""}
-${b.token ? btn("Locate bay", "locate", "secondary") : ""} ${!held ? btn("Print / Save PDF", "print", "secondary") : ""}<hr><b>Simulated payments and gates</b>${events(b)}</article>`;
-}
-function analytics(bs) {
-  const rows = bs
-    .flatMap((b) => b.events.map((e) => ({ ...e, site: b.site })))
-    .sort((a, b) => a.time.localeCompare(b.time));
-  const today = new Date(Date.parse(data.now) + 19800000)
-    .toISOString()
-    .slice(0, 10);
-  const days = Array.from({ length: 7 }, (_, i) =>
-    new Date(Date.parse(today) - (6 - i) * 86400000).toISOString().slice(0, 10),
-  );
-  const net = days.map((day) =>
-    rows
-      .filter(
-        (e) =>
-          new Date(Date.parse(e.time) + 19800000).toISOString().slice(0, 10) ==
-          day,
-      )
-      .reduce((n, e) => n + e.amount, 0),
-  );
-  const max = Math.max(1, ...net.map(Math.abs));
-  const stays = bs.filter((b) => b.departed && b.entered);
-  const mins = stays.reduce(
-    (sum, b) => sum + (Date.parse(b.departed) - Date.parse(b.entered)) / 60000,
-    0,
-  );
-  const cap = data.sites
-    .flatMap((s) => s.bays)
-    .filter((b) => b.status != "maintenance").length;
-  const ratio = cap
-    ? Math.round((bs.filter((b) => b.state == "parked").length * 100) / cap)
-    : 0;
-  const hourly = Array.from(
-    { length: 24 },
-    (_, i) =>
-      bs.filter(
-        (b) =>
-          b.entered &&
-          new Date(Date.parse(b.entered) + 19800000).getUTCHours() == i,
-      ).length,
-  );
-  return `<div class="grid">
-<article><b>Net revenue · 7 days</b><svg viewBox="0 0 260 90" width="100%" role="img" aria-label="Daily net revenue"><path d="M5 45H255" stroke="#ddd"/><polyline points="${net.map((n, i) => [10 + i * 40, 45 - (n / max) * 37].join(",")).join(" ")}" fill="none" stroke="#137556" stroke-width="3"/>${net.map((n, i) => `<circle cx="${10 + i * 40}" cy="${45 - (n / max) * 37}" r="4" fill="#137556"><title>${days[i]} · ${money(n)}</title></circle>`).join("")}</svg>${days[0]} — ${today}</article>
-<article><b>Occupancy</b><div class="ring" style="--fill:${ratio}%"><b>${cap ? ratio + "%" : "—"}</b></div>${cap} bays in service</article>
-<article><b>Entry by hour · IST</b><div class="heat">${hourly.map((n, i) => `<span style="--intensity:rgba(255,208,0,${0.08 + (n / Math.max(1, ...hourly)) * 0.92});background:var(--intensity)" title="${n} entries">${i}</span>`).join("")}</div>Mean stay · ${stays.length ? Math.round(mins / stays.length) + " min" : "—"}</article>
-</div><p>${bs.filter((b) => b.state == "cancelled").length} cancellations · Last update ${time(data.now)} IST</p>`;
-}
 function locate(b) {
-  const n = +b.bay.slice(1) - 1;
+  const facility = garage(b);
+  const columns = facility.layout?.columns ?? 5;
+  const bays = facility.bays.filter((x) => x.code[0] === b.bay[0]);
+  const n = bays.findIndex((x) => x.code === b.bay);
   dialog(
-    `<h2>Bay ${b.bay}</h2><p>${esc(garage(b).name)} · Floor ${b.bay[0]}</p><div class="garage route"><div class="slots">${Array.from({ length: 25 }, (_, i) => `${i % 5 == 0 ? "<div>" + (Math.floor(n / 5) == Math.floor(i / 5) ? "→ → →" : "·") + "</div>" : ""}<button disabled class="${n == i ? "chosen" : "blocked"}">${b.bay[0]}${String(i + 1).padStart(2, "0")}</button>`).join("")}</div></div><p>Use lane ${Math.floor(n / 5) + 1}. The bay is number ${(n % 5) + 1} from the left.</p><p>Follow the arrows to the exit on the right.</p>`,
+    `<h2>Bay ${b.bay}</h2><p>${esc(garage(b).name)} · Floor ${b.bay[0]}</p><div class="garage route"><div class="slots" style="--columns:${columns}">${bays.map((bay, i) => `${i % columns == 0 ? "<div>" + (Math.floor(n / columns) == Math.floor(i / columns) ? "→ → →" : "·") + "</div>" : ""}<button disabled class="${n == i ? "chosen" : "blocked"}">${bay.code}</button>`).join("")}</div></div><p>Use lane ${Math.floor(n / columns) + 1}. The bay is number ${(n % columns) + 1} from the left.</p><p>Follow the arrows to the exit on the right.</p>`,
   );
 }
 function inbox() {
@@ -410,27 +378,18 @@ function inbox() {
         .join("") || "No notifications."),
   );
 }
-function dashboard() {
-  const admin = data.role == "admin",
-    staff = data.role != "driver",
-    bs = data.bookings;
-  const revenue = bs.reduce((n, b) => n + b.paid, 0);
-  return `<h2>${admin ? "Administration" : staff ? "Gate monitor" : "My parking"}</h2><p>${esc(data.name)} · Simulated payments and gates</p><div class="row">${staff ? '<input id="ref" placeholder="Booking reference" aria-label="Booking reference">' + btn("Check reference", "lookup") + btn(icon("ScanLine") + " Scan QR", "scan", "secondary") : link("Find parking", "/park/search", "primary") + btn("Add vehicle", "add", "secondary") + btn("Notifications", "inbox", "secondary") + link("Profile", "/my/account", "secondary")}${admin ? btn("Export CSV", "export", "secondary") : ""}</div>
-<div class="grid"><article>Net ${staff ? "revenue" : "spend"}<h3>${money(revenue)}</h3></article>${["held", "parked", "confirmed"].map((state) => `<article>${state}<h3>${bs.filter((b) => b.state == state).length}</h3></article>`).join("")}</div>
-${admin ? analytics(bs) : ""}${staff ? data.sites.map((s) => `<article><h3>${esc(s.name)}</h3><p>${s.bays.filter((b) => b.status == "free").length} of 50 bays available</p>${admin ? btn("Manage garage", "manage:" + s.id, "secondary") : ""}</article>`).join("") : `<h3>Vehicles</h3>${data.cars.map((c) => c.plate + " · " + c.kind).join(" / ") || "No vehicles"}`}
-<h3>Reservations</h3>${bs.map((b) => `<article class="row split"><div><b>${b.ref} · ${b.state}</b><p>${esc(garage(b).name)} · ${b.bay} · ${b.plate} · ${time(b.start)}</p>${b.incident ? "Blocked arrival" : ""}</div>${staff ? btn("Review", "review:" + b.ref, "secondary") : link("View " + icon("ArrowRight"), detail(b), "secondary")}</article>`).join("") || "No reservations."}`;
-}
 let current,
   scan = "";
-async function review(ref, code = "") {
+async function review(ref, code = "", scanner = null) {
   current = data.bookings.find((b) => b.ref == ref);
   if (!current) throw Error("Check the reference.");
   scan = code;
   const b = current;
   if (["confirmed", "parked"].includes(b.state))
     await api("review", { ref, site: b.site });
+  if (scanner && !scanner.open) return;
   dialog(`<h2>Gate review</h2><b>${b.ref} · ${b.state}</b><h3>${esc(garage(b).name)} · ${b.bay}</h3><p>${time(b.start)} – ${time(b.end)} IST</p>
- ${b.incident ? btn("Reassign bay", "resolve") + btn("Full refund", "refund", "secondary") : ["confirmed", "parked"].includes(b.state) ? `<p>Check the vehicle plate.</p><input id="plate" placeholder="Plate" aria-label="Plate"> ${b.state == "confirmed" ? btn("Confirm entry", "enter") : btn("Settle " + money(b.fee) + " and exit", "exit")}` : ""}${events(b)}`);
+ ${b.incident ? btn("Reassign bay", "resolve") + btn("Full refund", "refund", "secondary") : ["confirmed", "parked"].includes(b.state) ? `<p>Check the vehicle plate.</p><input id="plate" placeholder="Plate" aria-label="Plate"> ${b.state == "confirmed" ? btn("Confirm entry", "enter") : btn("Settle " + money(b.fee) + " and exit", "exit")}` : ""}${events(b, { time, esc, money })}`);
 }
 class Timer extends Component {
   static template = xml`<strong><t t-esc="props.label"/> · <t t-esc="state.clock"/></strong>`;
@@ -440,6 +399,8 @@ class Timer extends Component {
       const n = Math.ceil(
         (Date.parse(this.props.until) - Date.now() - offset) / 1000,
       );
+      if (n <= 0 && this.props.label === "Time left")
+        $('[data-do="extend"]')?.remove();
       this.state.clock =
         n > 0
           ? Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0")
@@ -462,6 +423,7 @@ async function scene(demo = false) {
         selected,
         (id) => act("bay", id),
         reduced,
+        demo ? undefined : site.layout,
       );
   } catch {
     if (!demo) {
@@ -472,6 +434,7 @@ async function scene(demo = false) {
   }
 }
 function render() {
+  const focusedAction = document.activeElement?.dataset.do;
   const previousPlan = $(".garage .slots:not([hidden])");
   const previousBay = previousPlan?.querySelector(".chosen")?.dataset.do;
   dispose?.();
@@ -486,22 +449,34 @@ function render() {
       ? loginView(data.demo, icon, btn)
       : home
         ? landing()
-        : `<div class="wrap work">${path == "/park/search" ? results() : path.startsWith("/park/site/") ? plan() : data.role == "guest" ? btn("Log in", "login") : booking ? ticket(booking) : dashboard()}</div>`);
+        : `<div class="wrap work">${path == "/park/search" ? results() : path.startsWith("/park/site/") ? plan() : data.role == "guest" ? btn("Log in", "login") : booking ? ticket(booking, { data, link, esc, garage, time, money, btn, policy }) : dashboard({ data, esc, btn, icon, link, money, time, garage })}</div>`);
   const planGrid = $(".garage .slots:not([hidden])");
   if (planGrid) {
     planGrid.dataset.floor = floor;
     if (previousPlan?.dataset.floor !== floor) {
+      const columns = site.layout?.columns ?? 5;
+      const last = Math.floor(
+        (planGrid.querySelectorAll("button").length - 1) / columns,
+      );
       planGrid.classList.add("floor-enter");
       planGrid.querySelectorAll("button").forEach((tile, index) => {
-        const row = Math.floor(index / 5);
-        const depth = floor === "A" ? 4 - row : row;
-        tile.style.setProperty("--delay", (depth * 42 + (index % 5) * 14) + "ms");
+        const row = Math.floor(index / columns);
+        const depth = floor === "A" ? last - row : row;
+        tile.style.setProperty(
+          "--delay",
+          depth * 42 + (index % columns) * 14 + "ms",
+        );
       });
     } else {
       const tile = planGrid.querySelector(".chosen");
-      if (tile && tile.dataset.do !== previousBay) tile.classList.add("bay-enter");
+      if (tile && tile.dataset.do !== previousBay)
+        tile.classList.add("bay-enter");
     }
   }
+  if (focusedAction)
+    main
+      .querySelector('[data-do="' + CSS.escape(focusedAction) + '"]')
+      ?.focus({ preventScroll: true });
   if (loginPage) bindLogin(icon);
   if ($("#qr"))
     QR.toCanvas($("#qr"), booking.ref + "." + booking.token, { width: 185 });
@@ -536,6 +511,10 @@ function render() {
   if ($("#find"))
     $("#find").onsubmit = (e) => {
       e.preventDefault();
+      if (q.arrival && !validArrival(q.arrival, Date.now() + offset)) {
+        toast("Choose Now or a time within the next 30 days.");
+        return;
+      }
       go("/park/search");
     };
   if (home && location.hash)
@@ -582,14 +561,11 @@ async function act(op, arg) {
       break;
     }
     case "best": {
-      const bay =
-        site.bays.find(
-          (b) => free(b) && b.code.startsWith(floor) && (!b.charger || q.ev),
-        ) || site.bays.find(free);
+      const bay = nearest(site, floor, q.ev);
       if (!bay) throw Error("No bay is available.");
       floor = bay.code[0];
       selected = bay.id;
-      sessionStorage["bay" + site.id] = selected;
+      store("bay" + site.id, selected);
       render();
       break;
     }
@@ -600,14 +576,18 @@ async function act(op, arg) {
     case "floor":
       floor = arg;
       selected = null;
+      store("bay" + site.id, null);
+      store("floor" + site.id, floor);
       render();
       break;
     case "bay":
       selected = +arg;
-      sessionStorage["bay" + site.id] = selected;
+      store("bay" + site.id, selected);
       render();
       break;
     case "hold":
+      if (q.arrival && !validArrival(q.arrival, Date.now() + offset))
+        throw Error("Return to search and select a new arrival time.");
       if (data.role == "guest") return login();
       if (!selected) throw Error("Select a bay.");
       if (!$("#car")) return act("add");
@@ -659,24 +639,7 @@ async function act(op, arg) {
         throw Error(
           "Use the booking reference. This browser cannot scan QR codes.",
         );
-      let d = dialog("<video autoplay playsinline></video>"),
-        v = d.querySelector("video");
-      v.srcObject = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-      });
-      const detector = new BarcodeDetector({ formats: ["qr_code"] });
-      while (d.open) {
-        await new Promise((r) => setTimeout(r, 350));
-        if (v.readyState < 2) continue;
-        let [code] = await detector.detect(v);
-        if (code) {
-          const [ref, token] = code.rawValue.split(".");
-          if (token) {
-            await review(ref, token);
-            break;
-          }
-        }
-      }
+      await scanGate(dialog("<video autoplay playsinline></video>"), review);
       break;
     }
     case "manage":
@@ -714,7 +677,7 @@ async function act(op, arg) {
             [
               "Reference,Garage,Bay,State,Net INR",
               ...data.bookings.map((b) =>
-                [b.ref, garage(b).name, b.bay, b.state, b.paid / 100].join(","),
+                csvRow([b.ref, garage(b).name, b.bay, b.state, b.paid / 100]),
               ),
             ].join("\n"),
           ],
@@ -754,12 +717,24 @@ async function act(op, arg) {
 }
 document.addEventListener("click", async (e) => {
   const button = e.target.closest("[data-do]");
-  if (!button || busy) return;
+  if (!button) return;
+  if (
+    button.dataset.do === "close" &&
+    button.closest("dialog")?.querySelector("video")
+  ) {
+    button.closest("dialog").close();
+    return;
+  }
+  if (busy) return;
   busy = true;
   try {
     await act(...button.dataset.do.split(":"));
   } catch (err) {
-    toast(err.message);
+    toast(
+      err.name === "TimeoutError"
+        ? "Request timed out. Check your reservations before retrying."
+        : err.message,
+    );
     if ($("dialog")) $("dialog").append($(".toast"));
   } finally {
     busy = false;
@@ -782,8 +757,13 @@ document.addEventListener("change", (e) => {
       let d = dialog(
         '<h2>Arrival time</h2><p>Use India Standard Time.</p><input type="datetime-local" aria-label="Arrival time"><button class="primary">Set time</button>',
       );
+      const input = d.querySelector("input");
+      input.required = true;
+      [input.min, input.max] = arrivalBounds(Date.now() + offset);
       d.querySelector(".primary").onclick = () => {
-        q.arrival = d.querySelector("input").value;
+        [input.min, input.max] = arrivalBounds(Date.now() + offset);
+        if (!input.reportValidity()) return;
+        q.arrival = input.value;
         save();
         location.reload();
       };
@@ -797,10 +777,29 @@ document.addEventListener("change", (e) => {
 async function start() {
   data = await api();
   offset = Date.parse(data.now) - Date.now();
-  site = data.sites.find((s) => s.id == path.split("/")[3]) || data.sites[0];
-  selected = +sessionStorage["bay" + site.id];
-  if (!site.bays.some((b) => b.id === selected && free(b))) selected = null;
-  floor = site.bays.find((b) => b.id == selected)?.code[0] || "B";
+  site = garagePage
+    ? data.sites.find((s) => path === "/park/site/" + s.id + "/bays")
+    : data.sites[0];
+  if (!site) {
+    main.innerHTML =
+      nav() +
+      '<section class="wrap work"><h2>Garage not found</h2>' +
+      link("Find parking", "/park/search", "primary") +
+      "</section>";
+    return;
+  }
+  selected = +read("bay" + site.id);
+  if (!site.bays.some((b) => b.id === selected && free(b))) {
+    selected = null;
+    if (garagePage) store("bay" + site.id, null);
+  }
+  floor =
+    site.bays.find((b) => b.id == selected)?.code[0] ||
+    (site.bays.some((b) => b.code[0] === read("floor" + site.id))
+      ? read("floor" + site.id)
+      : site.bays.some((b) => b.code[0] === "B")
+        ? "B"
+        : site.bays[0]?.code[0]);
   if (loginPage && data.role !== "guest") return location.replace(destination);
   if (loginPage) document.title = "Log in | ParkPilot";
   render();
@@ -816,8 +815,7 @@ async function start() {
       loading ||
       document.hidden ||
       busy ||
-      $("dialog") ||
-      ["INPUT", "SELECT"].includes(document.activeElement.tagName)
+      $("dialog")
     )
       return;
     loading = true;
@@ -837,24 +835,58 @@ async function start() {
       } else if (path.startsWith("/park/site/")) {
         const fresh = d.sites.find((s) => s.id === site.id);
         if (!fresh || JSON.stringify(fresh) === JSON.stringify(site)) return;
-        const focused = document.activeElement.dataset.do;
+        const focused = document.activeElement.id;
         site = fresh;
         data = d;
         if (selected && !site.bays.some((b) => b.id === selected && free(b))) {
           selected = null;
-          sessionStorage.removeItem("bay" + site.id);
+          store("bay" + site.id, null);
           toast("This bay is no longer available. Select another bay.");
         }
         render();
         if (focused)
-          document
-            .querySelector('[data-do="' + CSS.escape(focused) + '"]')
-            ?.focus({ preventScroll: true });
-      } else if (
-        JSON.stringify(d.bookings) != JSON.stringify(data.bookings) ||
-        JSON.stringify(d.sites) != JSON.stringify(data.sites)
-      )
-        location.reload();
+          document.getElementById(focused)?.focus({ preventScroll: true });
+      } else {
+        const changed = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+        if (reservationPage) {
+          const ticket = d.bookings.find((b) => path.endsWith("/" + b.ref));
+          if (changed(ticket, current)) location.reload();
+        } else if (
+          changed(d.sites, data.sites) ||
+          changed(d.bookings, data.bookings)
+        ) {
+          data = d;
+          if (path === "/park/search") {
+            const updated = document.createElement("div");
+            updated.innerHTML = results();
+            const list = updated.querySelector(".columns > div");
+            if (list) $(".work .columns > div")?.replaceWith(list);
+            const map = updated.querySelector(".district");
+            if (map) $(".work .district")?.replaceWith(map);
+          } else if (
+            data.role !== "guest" &&
+            (path === "/my/park" || path === "/my/park/")
+          ) {
+            // Keep the operator's live input node and selection during polling.
+            const previous = $("#ref");
+            const focused = previous && previous === document.activeElement;
+            const wrapper = document.createElement("div");
+            wrapper.innerHTML = dashboard({
+              data,
+              esc,
+              btn,
+              icon,
+              link,
+              money,
+              time,
+              garage,
+            });
+            if (previous) wrapper.querySelector("#ref")?.replaceWith(previous);
+            $(".work").replaceChildren(...wrapper.childNodes);
+            if (focused) previous.focus({ preventScroll: true });
+          }
+        }
+      }
     } catch {
       nextCheck = Date.now() + Math.min(30000, 2000 * 2 ** misses++);
       if (misses >= 2 && !$("#connection")) {

@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "description": "An Odoo 18 parking demo",
   "scripts": {
-    "test": "node tests.mjs",
+    "test": "npm run build && bash test-local.sh",
+    "test:offline": "npm run build && node regression.mjs",
+    "test:running": "node tests.mjs",
     "build": "esbuild src/main.js --bundle --splitting --format=esm --minify --outdir=parkpilot/static/app",
     "start": "./run.sh -i parkpilot",
     "keyboard": "node keyboard.mjs",

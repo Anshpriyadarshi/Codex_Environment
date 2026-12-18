@@ -39,6 +39,9 @@ try:
     book(0, 0, 1)
     for seconds, fee in [(0, 0), (1, 750), (900, 750), (901, 1500)]:
         assert b._overtime(b.end + timedelta(seconds=seconds)) == fee
+    pending = {}
+    active = site._active(now + timedelta(minutes=5), pending=pending)
+    assert b not in active and pending[b.id] == "expired" and b.state == "held"
     site._active(now + timedelta(minutes=5), True)
     assert b.state == "expired"
     visit = book(0, 2)

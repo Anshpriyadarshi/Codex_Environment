@@ -1,3 +1,4 @@
+from collections import defaultdict
 import os
 import json
 import re
@@ -8,6 +9,7 @@ from odoo.http import request
 from odoo.exceptions import UserError, AccessDenied
 from odoo.addons.web.controllers.home import Home
 from odoo.addons.auth_oauth.controllers.main import OAuthLogin
+from .layout import layout
 from .models import RATES, check, HOUR
 
 
@@ -185,6 +187,17 @@ class Park(Home):
                     ]
                 )
                 check(car, "Select a vehicle.")
+                # Release elapsed holds in other garages before the exclusion
+                # constraint checks this vehicle. The vehicle lock is held.
+                stale = books.search([
+                    ("car", "=", car.id), ("state", "=", "held"),
+                    ("deadline", "<=", now), ("site", "!=", site.id),
+                ])
+                for hold in stale:
+                    hold.state = "expired"
+                    hold._event("expired")
+                if stale:
+                    stale.flush_recordset(["state"])
                 check(
                     bay._fits(p) and bay._status(rows, start, end, now) == "free",
                     "This bay is unavailable. Select another bay.",
@@ -249,14 +262,16 @@ class Park(Home):
                 request.session.pop("park_review", None)
             return {}
         data = []
+        pending = {}
         for s in sites:
-            rows = s._active(now)
+            rows = s._active(now, pending=pending)
             data.append(
                 dict(
                     id=s.id,
                     name=s.name,
                     rates=s.rates,
                     grace=s.grace,
+                    layout=layout(s),
                     bays=[
                         dict(
                             id=x.id,
@@ -271,13 +286,18 @@ class Park(Home):
                     ],
                 )
             )
-        history = (
-            books
-            if guest
-            else books.search(
-                [("site", "in", sites.ids)] if staff else [("owner", "=", user.id)]
-            )
-        )
+        history = books
+        if not guest and p.get("summary") is not True:
+            domain = [("site", "in", sites.ids)] if staff else [("owner", "=", user.id)]
+            if isinstance(p.get("bookingRef"), str):
+                domain.append(("ref", "=", p["bookingRef"]))
+            history = books.search(domain)
+        events = defaultdict(list)
+        if history:
+            for event in env["park.event"].sudo().search([("booking", "in", history.ids)]):
+                events[event.booking.id].append(dict(
+                    time=iso(event.create_date), label=event.label, amount=event.amount
+                ))
         return dict(
             now=iso(now),
             role=role,
@@ -297,25 +317,20 @@ class Park(Home):
                     bay=b.bay.code,
                     plate=b.car.plate,
                     kind=b.car.kind,
-                    state=b.state,
+                    state=pending.get(b.id, b.state),
                     incident=b.incident,
-                    token=False if staff else b._credential(now),
+                    token=False if staff or b.id in pending else b._credential(now),
                     start=iso(b.start),
                     end=iso(b.end),
                     entry=iso(b.entry_by),
                     deadline=iso(b.deadline),
                     entered=iso(b.entered),
                     departed=iso(b.departed),
-                    paid=b.paid,
+                    paid=0 if pending.get(b.id) == "cancelled" else b.paid,
                     rate=b.rate,
                     fee=b._overtime(now),
                     refund=b._refund(now),
-                    events=[
-                        dict(time=iso(e.create_date), label=e.label, amount=e.amount)
-                        for e in env["park.event"]
-                        .sudo()
-                        .search([("booking", "=", b.id)])
-                    ],
+                    events=events[b.id],
                 )
                 for b in history
             ],
