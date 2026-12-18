@@ -31,6 +31,7 @@ export function loginView(demo, icon, btn) {
  <button class="primary" type="submit"><span>Log in</span>${icon("ArrowRight")}</button>
  <div role="alert" class="feedback"></div>
  </form>
+ <a class="secondary" href="/pp/odoo?redirect=${encodeURIComponent(destination)}">Continue with Odoo.com</a>
  <p>New to ParkPilot? <a href="/web/signup?redirect=${encodeURIComponent(destination)}">Create account</a></p>
  ${
    demo

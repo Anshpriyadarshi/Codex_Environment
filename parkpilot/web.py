@@ -7,6 +7,7 @@ from odoo import http, fields
 from odoo.http import request
 from odoo.exceptions import UserError, AccessDenied
 from odoo.addons.web.controllers.home import Home
+from odoo.addons.auth_oauth.controllers.main import OAuthLogin
 from .models import RATES, check, HOUR
 
 
@@ -28,6 +29,18 @@ class Park(Home):
         return request.render(
             "parkpilot.page", {}, headers={"Cache-Control": "no-store"}
         )
+
+    @http.route("/pp/odoo", type="http", auth="public", methods=["GET"])
+    def odoo_login(self, redirect="", **kw):
+        # Odoo builds OAuth state from the current request parameters.
+        if (kw or not re.fullmatch(r"/(?:my/)?park(?:/[a-zA-Z0-9_-]+)*", redirect)
+                or redirect == "/park/login"):
+            return request.redirect("/pp/odoo?redirect=/my/park")
+        provider = request.env.ref("auth_oauth.provider_openerp")
+        for option in OAuthLogin().list_providers():
+            if option["id"] == provider.id:
+                return request.redirect(option["auth_link"], local=False)
+        return request.redirect("/web/login?redirect=/my/park")
 
     @http.route("/pp/login", type="http", auth="public", methods=["POST"])
     def login(self, login="", password="", next="/my/park", **kw):

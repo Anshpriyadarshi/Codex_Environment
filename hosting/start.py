@@ -36,7 +36,7 @@ db_maxconn = 8
 """)
 args = ["-c", config.name, "-d", name]
 subprocess.run(["odoo", *args, "--no-http", "--stop-after-init",
-                "--without-demo=all", "-i", "parkpilot"], check=True)
+                "--without-demo=all", "-i", "auth_oauth,parkpilot"], check=True)
 subprocess.run(["odoo", "shell", *args, "--no-http"], check=True,
                env=dict(os.environ, PP_ADMIN=admin), text=True, input="""
 import os
@@ -45,10 +45,16 @@ if not env['park.site'].search_count([]) or params.get_param('parkpilot.private_
     raise RuntimeError('Expected a fresh ParkPilot installation')
 if not params.get_param('parkpilot.hosted'):
     env.ref('base.user_admin').password = os.environ['PP_ADMIN']
-    params.set_param('auth_signup.invitation_scope', 'b2b')
     params.set_param('ir_attachment.location', 'db')
     env['ir.attachment'].force_storage()
     params.set_param('parkpilot.hosted', '1')
-    env.cr.commit()
+# Existing hosted databases need the new signup view once.
+if not params.get_param('parkpilot.portal_signup_v1'):
+    if not env.ref('parkpilot.portal_signup', raise_if_not_found=False):
+        env['ir.module.module'].search([('name', '=', 'parkpilot')]).button_immediate_upgrade()
+        params = env['ir.config_parameter'].sudo()
+    params.set_param('auth_signup.invitation_scope', 'b2c')
+    params.set_param('parkpilot.portal_signup_v1', '1')
+env.cr.commit()
 """)
 os.execvp("odoo", ["odoo", *args])

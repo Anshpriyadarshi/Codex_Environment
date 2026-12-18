@@ -92,3 +92,48 @@ body,
 [data-theme="light"] .theme-switch span:first-child {
   display: none;
 }
+#wrapwrap .pp-signup-heading h1 {
+  font: 700 clamp(1.5rem, 5vw, 1.9rem)/1.15 Space, sans-serif;
+  color: var(--ink) !important;
+  letter-spacing: -0.03em;
+  margin-bottom: 0.6rem;
+}
+.pp-signup-heading p {
+  color: var(--muted);
+  margin-bottom: 1.5rem;
+}
+#wrapwrap .oe_signup_form .btn-primary {
+  min-height: 46px;
+  font-weight: 700;
+}
+#wrapwrap .card:has(.pp-signup-heading) {
+  max-width: min(94vw, 960px) !important;
+  width: 100%;
+  overflow: hidden;
+}
+@media (min-width: 850px) {
+  #wrapwrap .card:has(.pp-signup-heading) {
+    display: grid;
+    grid-template-columns: 1fr 1.1fr;
+    padding: 0;
+  }
+  .card:has(.pp-signup-heading)::before {
+    content: "";
+    background: #090a0b url(parked.webp?v=jade1) 90% center / cover no-repeat;
+  }
+  .card:has(.pp-signup-heading) > .card-body {
+    padding: 2rem;
+  }
+}
+#wrapwrap .oe_signup_form .o_auth_oauth_providers a {
+  background: var(--sheet);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  color: var(--ink);
+  text-align: center;
+  font-weight: 600;
+}
+#wrapwrap .oe_signup_form .o_auth_oauth_providers a:hover {
+  background: var(--surface);
+  border-color: var(--brand);
+}

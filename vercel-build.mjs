@@ -12,7 +12,7 @@ writeFileSync(output + "/config.json", JSON.stringify({
   routes: [
     { handle: "filesystem" },
     { src: "^/$", status: 307, headers: { Location: "/park" } },
-    { src: "^/((?:park|my|pp|web)(?:/.*)?)$", dest: backend.origin + "/$1",
+    { src: "^/((?:park|my|pp|web|auth_oauth)(?:/.*)?)$", dest: backend.origin + "/$1",
       headers: { "Cache-Control": "private, no-store" } }
   ]
 }, null, 2));
