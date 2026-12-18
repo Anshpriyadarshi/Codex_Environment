@@ -1255,3 +1255,12 @@ main > .boot {
 .entry-check [data-state="no"] .entry-mark { background: #ffc3b4; color: #722916; }
 .entry-check dialog h2 { font-size: 30px; margin: 0; }
 .entry-check dialog button { width: 100%; margin: 16px 0 0; }
+.entry-check dialog.entry-fallback[open] {
+  display: block;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  z-index: 100;
+  box-shadow: 0 0 0 100vmax #050709a8;
+}

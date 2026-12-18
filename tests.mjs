@@ -77,14 +77,26 @@ try {
     isMobile: true,
   });
   const entryLink = base + "/park/entry#" + pass.ref + "." + pass.token;
-  await phone.goto(entryLink);
-  await phone
-    .getByRole("heading", { name: "Entry allowed", exact: true })
-    .waitFor();
-  assert.equal(await phone.locator("dialog[open]").count(), 1);
-  assert.equal(await phone.evaluate(() => location.hash), "");
-  await phone.getByRole("button", { name: "Close" }).click();
-  assert.equal(await phone.locator("dialog[open]").count(), 0);
+  const secondPhone = await browser.newPage({ isMobile: true });
+  const phones = [phone, secondPhone];
+  await Promise.all(phones.map((page) => page.goto(entryLink)));
+  const outcomes = await Promise.all(
+    phones.map(async (page) => {
+      const heading = page.locator('dialog[open]:not([data-state="wait"]) h2');
+      await heading.waitFor();
+      assert.equal(await page.locator("dialog[open]").count(), 1);
+      assert.equal(await page.evaluate(() => location.hash), "");
+      return heading.textContent();
+    }),
+  );
+  assert.deepEqual([...outcomes].sort(), ["Already scanned", "Entry allowed"]);
+  const first = phones[outcomes.indexOf("Entry allowed")];
+  const other = phones.find((page) => page !== first);
+  await other.close();
+  await first.getByRole("button", { name: "Close" }).click();
+  assert.equal(await first.locator("dialog[open]").count(), 0);
+  await first.goto(entryLink);
+  await first.getByText("Already scanned", { exact: true }).waitFor();
   assert.equal((await winner.api("read")).bookings[0].state, "confirmed");
   assert.deepEqual(await o.api("review", { site, ref }), {});
   assert((await o.api("enter", { site, ref, plate: "WRONG" })).error);
@@ -92,14 +104,14 @@ try {
     await o.api("enter", { site, ref, plate: pass.plate, scan: pass.token }),
     {},
   );
-  await phone.goto(base + "/park/entry");
-  await phone.reload();
-  await phone.getByText("Entry not allowed", { exact: true }).waitFor();
-  await phone.goto("about:blank");
-  await phone.goto(entryLink);
-  await phone.getByText("Entry not allowed", { exact: true }).waitFor();
-  await phone.close();
-  console.log("Phone entry validation and used-pass denial passed");
+  await first.reload();
+  await first.getByText("Entry not allowed", { exact: true }).waitFor();
+  await first.goto(entryLink);
+  await first.getByText("Already scanned", { exact: true }).waitFor();
+  await first.close();
+  console.log(
+    "Simultaneous scans, same-tab replay and post-entry replay passed",
+  );
   await winner.page
     .getByRole("heading", { name: "Exit pass", exact: true })
     .waitFor();

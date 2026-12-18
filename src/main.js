@@ -263,7 +263,7 @@ function landing() {
         `<article>${icon(ic)}<small>0${i + 1}</small><h3>${t}</h3><p>${p}</p></article>`,
     )
     .join("")}</div>${showcase()}</section>
-<section id="locations"><h2>Locations</h2><div class="grid">${data.sites.map((s, i) => `<article>${icon("Building2")}<h3>${esc(s.name)}</h3><p>${locationSummary(s)} · Open 24 hours</p>${link("View bays " + icon("ArrowRight"), "/park/site/" + s.id + "/bays", "outline")}</article>`).join("")}</div></section>
+<section id="locations"><h2>Locations</h2><div class="grid">${data.sites.map((s) => `<article>${icon("Building2")}<h3>${esc(s.name)}</h3><p>${locationSummary(s)} · Open 24 hours</p>${link("View bays " + icon("ArrowRight"), "/park/site/" + s.id + "/bays", "outline")}</article>`).join("")}</div></section>
 <section id="pricing"><h2>Hourly rates</h2>${data.sites
     .map(
       (s) =>
@@ -296,7 +296,7 @@ const policy =
   "Cancel before arrival for a full refund. For an instant reservation, cancel within five minutes of payment. Later cancellations have no refund. You cannot cancel after entry.";
 function results() {
   const list = data.sites
-    .map((s, i) => ({
+    .map((s) => ({
       ...s,
       d: s.layout?.walks?.[
         q.place === "Library Square" ? q.place : "Central Gate"

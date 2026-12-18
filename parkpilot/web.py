@@ -1,4 +1,5 @@
 from collections import defaultdict
+import hashlib
 import os
 import secrets
 import json
@@ -18,6 +19,12 @@ def iso(t):
     return t.isoformat() + "Z" if t else None
 
 
+def park_destination(path):
+    return path != "/park/login" and bool(
+        re.fullmatch(r"/(?:my/)?park(?:/[a-zA-Z0-9_-]+)*", path)
+    )
+
+
 class Park(Home):
     @http.route("/", type="http", auth="public")
     def index(self, **kw):
@@ -34,32 +41,53 @@ class Park(Home):
         )
 
     @http.route("/pp/entry", type="http", auth="public", methods=["POST"])
-    def entry_check(self, ref="", token="", **kwargs):
-        # A phone scan verifies the pass. Only staff can record an entry.
+    def entry_check(self, ref="", token="", attempt="", **kwargs):
+        # This consumes the phone QR only. Staff still confirm physical entry.
         result = {"allowed": False}
-        if re.fullmatch(r"PP[A-F0-9]{10}", ref) and re.fullmatch(r"[A-Za-z0-9_-]{32}", token):
+        if (re.fullmatch(r"PP[A-F0-9]{10}", ref)
+                and re.fullmatch(r"[A-Za-z0-9_-]{32}", token)
+                and re.fullmatch(r"[a-f0-9]{32}", attempt)):
             booking = request.env["park.booking"].sudo().search(
-                [("ref", "=", ref), ("state", "=", "confirmed")], limit=1
+                [("ref", "=", ref)], limit=1
             )
-            now = fields.Datetime.now()
-            if (booking and booking.start <= now < booking.entry_by
-                    and secrets.compare_digest(booking._credential(now) or "", token)
-                    and not booking.bay.closed
-                    and not booking.search_count([
-                        ("bay", "=", booking.bay.id), ("state", "=", "parked")
-                    ])):
-                result = dict(allowed=True, garage=booking.site.name,
-                              bay=booking.bay.code,
-                              seconds=int((booking.entry_by - now).total_seconds()))
+            if booking:
+                result = self._scan_result(booking, token, attempt)
         return request.make_json_response(
             result, headers=[("Cache-Control", "private, no-store")]
         )
 
+    def _scan_result(self, booking, token, attempt):
+        # Bind retries to the original page and session. A new scan creates
+        # a new attempt even if it opens in the same browser tab.
+        key = hashlib.sha256(token.encode()).hexdigest()
+        viewer = hashlib.sha256(f"{request.session.sid}:{attempt}".encode()).hexdigest()
+        features = booking.features or {}
+        scans = features.get("phone_scans", {})
+        prior = scans.get(key)
+        if prior and not secrets.compare_digest(prior, viewer):
+            return {"allowed": False, "used": True}
+
+        now = fields.Datetime.now()
+        if (booking.state != "confirmed" or not booking.start <= now < booking.entry_by
+                or not secrets.compare_digest(booking._credential(now) or "", token)
+                or booking.bay.closed
+                or booking.search_count([
+                    ("bay", "=", booking.bay.id), ("state", "=", "parked")
+                ])):
+            return {"allowed": False}
+
+        if not prior:
+            # Use the same revision lock as check-in. Odoo retries concurrent
+            # writes with a new snapshot, so only one page can claim the QR.
+            booking.site._lock()
+            booking.features = {**features, "phone_scans": {**scans, key: viewer}}
+        return dict(allowed=True, garage=booking.site.name, bay=booking.bay.code,
+                    seconds=int((booking.entry_by - now).total_seconds()))
+
     @http.route("/pp/odoo", type="http", auth="public", methods=["GET"])
     def odoo_login(self, redirect="", **kw):
         # Odoo builds OAuth state from the current request parameters.
-        if (kw or not re.fullmatch(r"/(?:my/)?park(?:/[a-zA-Z0-9_-]+)*", redirect)
-                or redirect == "/park/login"):
+        if kw or not park_destination(redirect):
             return request.redirect("/pp/odoo?redirect=/my/park")
         provider = request.env.ref("auth_oauth.provider_openerp")
         for option in OAuthLogin().list_providers():
@@ -69,12 +97,7 @@ class Park(Home):
 
     @http.route("/pp/login", type="http", auth="public", methods=["POST"])
     def login(self, login="", password="", next="/my/park", **kw):
-        target = (
-            next
-            if re.fullmatch(r"/(?:my/)?park(?:/[a-zA-Z0-9_-]+)*", next)
-            and next != "/park/login"
-            else "/my/park"
-        )
+        target = next if park_destination(next) else "/my/park"
         if not request.env.user._is_public():
             return request.make_json_response({"redirect": target})
         try:

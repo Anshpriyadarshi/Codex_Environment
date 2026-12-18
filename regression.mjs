@@ -176,6 +176,32 @@ try {
       await import("data:text/javascript;base64," + source.toString("base64")),
     );
   }
+  // Simulate a dropped first response and a phone without native dialog support.
+  await page.addInitScript(() => {
+    HTMLDialogElement.prototype.showModal = undefined;
+  });
+  const attempts = [];
+  await page.route("**/pp/entry", (r) => {
+    const attempt = new URLSearchParams(r.request().postData()).get("attempt");
+    attempts.push(attempt);
+    if (attempts.length === 1) return r.abort();
+    return r.fulfill({
+      json:
+        attempt === attempts[0]
+          ? { allowed: true, seconds: 60, garage: "Atrium Garage", bay: "A02" }
+          : { allowed: false, used: true },
+    });
+  });
+  const entry = base + "/park/entry#PP0123456789." + "x".repeat(32);
+  await page.goto(entry);
+  await page.getByText("Entry allowed", { exact: true }).waitFor();
+  assert(attempts[0] && attempts[0] === attempts[1]);
+  assert.equal(await page.locator("dialog.entry-fallback[open]").count(), 1);
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.goto(entry);
+  await page.getByText("Already scanned", { exact: true }).waitFor();
+  assert.notEqual(attempts[0], attempts.at(-1));
+  assert.deepEqual(errors, []);
   console.log("Offline parking regression checks passed");
 } finally {
   await browser.close();
