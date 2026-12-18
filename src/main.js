@@ -778,7 +778,28 @@ document.addEventListener("change", (e) => {
   }
 });
 async function start() {
-  data = await api();
+  // A sleeping backend can return a temporary HTML page instead of JSON.
+  // Only retry the initial read. Never replay a booking or payment.
+  const deadline = Date.now() + 90000;
+  let delay = 1500;
+  while (true) {
+    try {
+      data = await api();
+      break;
+    } catch (error) {
+      if (!home || Date.now() >= deadline) throw error;
+      const boot = main.querySelector(".boot");
+      if (boot && !boot.querySelector("[role=status]")) {
+        const status = document.createElement("p");
+        status.setAttribute("role", "status");
+        status.style.color = "white";
+        status.textContent = "ParkPilot is starting. Loading live parking availability…";
+        boot.append(status);
+      }
+      await new Promise(resolve => setTimeout(resolve, delay));
+      delay = Math.min(delay * 2, 8000);
+    }
+  }
   offset = Date.parse(data.now) - Date.now();
   site = garagePage
     ? data.sites.find((s) => path === "/park/site/" + s.id + "/bays")
