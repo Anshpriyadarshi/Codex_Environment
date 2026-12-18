@@ -472,6 +472,8 @@ async function scene(demo = false) {
   }
 }
 function render() {
+  const previousPlan = $(".garage .slots:not([hidden])");
+  const previousBay = previousPlan?.querySelector(".chosen")?.dataset.do;
   dispose?.();
   dispose = null;
   const booking = data.bookings.find((b) => path.endsWith("/" + b.ref));
@@ -485,6 +487,21 @@ function render() {
       : home
         ? landing()
         : `<div class="wrap work">${path == "/park/search" ? results() : path.startsWith("/park/site/") ? plan() : data.role == "guest" ? btn("Log in", "login") : booking ? ticket(booking) : dashboard()}</div>`);
+  const planGrid = $(".garage .slots:not([hidden])");
+  if (planGrid) {
+    planGrid.dataset.floor = floor;
+    if (previousPlan?.dataset.floor !== floor) {
+      planGrid.classList.add("floor-enter");
+      planGrid.querySelectorAll("button").forEach((tile, index) => {
+        const row = Math.floor(index / 5);
+        const depth = floor === "A" ? 4 - row : row;
+        tile.style.setProperty("--delay", (depth * 42 + (index % 5) * 14) + "ms");
+      });
+    } else {
+      const tile = planGrid.querySelector(".chosen");
+      if (tile && tile.dataset.do !== previousBay) tile.classList.add("bay-enter");
+    }
+  }
   if (loginPage) bindLogin(icon);
   if ($("#qr"))
     QR.toCanvas($("#qr"), booking.ref + "." + booking.token, { width: 185 });

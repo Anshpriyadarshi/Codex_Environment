@@ -1194,3 +1194,37 @@ main > .boot {
 .boot img {
   width: 74px;
 }
+
+/* Keep 3D motion on the interactive floor plan only. */
+.garage .slots .chosen {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .garage .slots button {
+    transform: perspective(520px) rotateX(0deg) translateZ(0);
+    transition: transform 220ms ease-out, box-shadow 220ms ease-out;
+  }
+  .garage .slots.floor-enter button {
+    animation: floor-arrival 420ms cubic-bezier(.22,.75,.24,1) var(--delay) backwards;
+  }
+  .garage .slots .open:focus-visible,
+  .garage .slots .open:hover {
+    transform: perspective(520px) rotateX(12deg) translateZ(13px) translateY(-4px);
+    box-shadow: 0 4px #ad8500, 0 10px 14px #0004;
+  }
+  .garage .slots .chosen {
+    box-shadow: 0 3px #ad8500, 0 6px 12px #0003;
+    transform: perspective(520px) translateZ(8px) translateY(-2px);
+  }
+  .garage .slots .chosen.bay-enter {
+    animation: bay-arrival 460ms ease-out;
+  }
+  @keyframes floor-arrival {
+    from { transform: perspective(520px) translateY(9px) rotateX(-56deg) translateZ(-38px); }
+    72% { transform: perspective(520px) translateY(-2px) rotateX(6deg) translateZ(5px); }
+  }
+  @keyframes bay-arrival {
+    from { transform: perspective(520px) rotateX(-14deg) translateZ(-12px); }
+    48% { transform: perspective(520px) translateY(-5px) rotateX(12deg) translateZ(22px); }
+  }
+}
