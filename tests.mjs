@@ -72,13 +72,37 @@ try {
   await winner.page.locator("#qr").waitFor();
   let pass = (await winner.api("read")).bookings[0];
   assert.equal(pass.paid, 3000);
+  const phone = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+  });
+  const entryLink = base + "/park/entry#" + pass.ref + "." + pass.token;
+  await phone.goto(entryLink);
+  await phone
+    .getByRole("heading", { name: "Entry allowed", exact: true })
+    .waitFor();
+  assert.equal(await phone.locator("dialog[open]").count(), 1);
+  assert.equal(await phone.evaluate(() => location.hash), "");
+  await phone.getByRole("button", { name: "Close" }).click();
+  assert.equal(await phone.locator("dialog[open]").count(), 0);
+  assert.equal((await winner.api("read")).bookings[0].state, "confirmed");
   assert.deepEqual(await o.api("review", { site, ref }), {});
   assert((await o.api("enter", { site, ref, plate: "WRONG" })).error);
   assert.deepEqual(
     await o.api("enter", { site, ref, plate: pass.plate, scan: pass.token }),
     {},
   );
-  await winner.page.goto(base + "/my/park/trip/" + ref);
+  await phone.goto(base + "/park/entry");
+  await phone.reload();
+  await phone.getByText("Entry not allowed", { exact: true }).waitFor();
+  await phone.goto("about:blank");
+  await phone.goto(entryLink);
+  await phone.getByText("Entry not allowed", { exact: true }).waitFor();
+  await phone.close();
+  console.log("Phone entry validation and used-pass denial passed");
+  await winner.page
+    .getByRole("heading", { name: "Exit pass", exact: true })
+    .waitFor();
   await winner.click("extend");
   await winner.page.getByText("Paid ₹60").waitFor();
   assert.deepEqual(await o.api("review", { site, ref }), {});
@@ -98,7 +122,9 @@ try {
   await o.page.locator("#plate").fill(pass.plate);
   await o.click("exit");
   await o.page.getByText(ref + " · completed").waitFor();
-  await winner.page.goto(base + "/my/park/receipt/" + ref);
+  await winner.page
+    .getByRole("heading", { name: "Receipt", exact: true })
+    .waitFor();
   await winner.page.getByText("Paid ₹60").waitFor();
   for (const width of [390, 820, 1440]) {
     await winner.page.setViewportSize({ width, height: 900 });

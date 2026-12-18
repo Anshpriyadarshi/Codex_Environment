@@ -1,3 +1,4 @@
+import { entryPage, entryPath, passCode } from "./entry.js";
 import { nearest } from "./layout.js";
 import { ticket, dashboard, detail, events } from "./bookings.js";
 import { csvRow } from "./reports.js";
@@ -479,7 +480,9 @@ function render() {
       ?.focus({ preventScroll: true });
   if (loginPage) bindLogin(icon);
   if ($("#qr"))
-    QR.toCanvas($("#qr"), booking.ref + "." + booking.token, { width: 185 });
+    QR.toCanvas($("#qr"), passCode(booking), {
+      width: booking.state === "confirmed" ? 245 : 185,
+    });
   if ($("#timer"))
     mount(Timer, $("#timer"), {
       props: {
@@ -908,11 +911,13 @@ async function start() {
   });
   document.addEventListener("visibilitychange", refresh);
 }
-start().catch((e) => {
-  toast(e.message);
-  const reload = document.createElement("button");
-  reload.className = "primary";
-  reload.textContent = "Retry";
-  reload.onclick = () => location.reload();
-  main.querySelector(".boot")?.append(reload);
-});
+if (path === entryPath) entryPage(main, logo);
+else
+  start().catch((e) => {
+    toast(e.message);
+    const reload = document.createElement("button");
+    reload.className = "primary";
+    reload.textContent = "Retry";
+    reload.onclick = () => location.reload();
+    main.querySelector(".boot")?.append(reload);
+  });

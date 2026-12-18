@@ -1,5 +1,6 @@
 from collections import defaultdict
 import os
+import secrets
 import json
 import re
 from datetime import datetime, timedelta
@@ -30,6 +31,28 @@ class Park(Home):
     def page(self, **kw):
         return request.render(
             "parkpilot.page", {}, headers={"Cache-Control": "no-store"}
+        )
+
+    @http.route("/pp/entry", type="http", auth="public", methods=["POST"])
+    def entry_check(self, ref="", token="", **kwargs):
+        # A phone scan verifies the pass. Only staff can record an entry.
+        result = {"allowed": False}
+        if re.fullmatch(r"PP[A-F0-9]{10}", ref) and re.fullmatch(r"[A-Za-z0-9_-]{32}", token):
+            booking = request.env["park.booking"].sudo().search(
+                [("ref", "=", ref), ("state", "=", "confirmed")], limit=1
+            )
+            now = fields.Datetime.now()
+            if (booking and booking.start <= now < booking.entry_by
+                    and secrets.compare_digest(booking._credential(now) or "", token)
+                    and not booking.bay.closed
+                    and not booking.search_count([
+                        ("bay", "=", booking.bay.id), ("state", "=", "parked")
+                    ])):
+                result = dict(allowed=True, garage=booking.site.name,
+                              bay=booking.bay.code,
+                              seconds=int((booking.entry_by - now).total_seconds()))
+        return request.make_json_response(
+            result, headers=[("Cache-Control", "private, no-store")]
         )
 
     @http.route("/pp/odoo", type="http", auth="public", methods=["GET"])

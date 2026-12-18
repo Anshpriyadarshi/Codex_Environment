@@ -1,3 +1,4 @@
+import { parseCode } from "./entry.js";
 export function scanGate(panel, review) {
   // Permission prompts can remain open after the user closes the scanner.
   const closed = new Promise((resolve) =>
@@ -21,7 +22,7 @@ async function readCamera(panel, review) {
       if (!panel.open || video.readyState < 2) continue;
       const [code] = await detector.detect(video);
       if (!panel.open || !code) continue;
-      const [ref, token] = code.rawValue.split(".");
+      const [ref, token] = parseCode(code.rawValue) ?? [];
       if (token) {
         await review(ref, token, panel);
         return;
