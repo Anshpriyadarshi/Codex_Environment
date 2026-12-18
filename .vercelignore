@@ -1,0 +1,13 @@
+*
+!package.json
+!package-lock.json
+!vercel.json
+!vercel-build.mjs
+!src/
+!src/**
+!parkpilot/
+parkpilot/*
+!parkpilot/static/
+!parkpilot/static/**
+!motion/
+!motion/**
