@@ -1,0 +1,7 @@
+**
+!package*.json
+!src/**
+!motion/**
+!parkpilot/**
+!hosting/start.py
+**/__pycache__/

@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: parkpilot-odoo
+    runtime: docker
+    dockerfilePath: ./hosting/Dockerfile
+    plan: free
+    region: oregon
+    healthCheckPath: /park
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_PASSWORD
+        generateValue: true

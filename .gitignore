@@ -6,3 +6,4 @@ parkpilot/static/app/*.js
 output/
 
 !parkpilot/static/app/theme.js
+.vercel/
